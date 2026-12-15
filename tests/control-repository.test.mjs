@@ -24,7 +24,7 @@ async function repository(responses = [], failures = {}) {
     async commit() { calls.push({ action: 'commit' }); if (failures.commit) throw failures.commit },
     async rollback() { calls.push({ action: 'rollback' }); if (failures.rollback) throw failures.rollback },
     destroy() { calls.push({ action: 'destroy' }) },
-    release() { calls.push({ action: 'release' }) },
+    release() { calls.push({ action: 'release' }); if (failures.release) throw failures.release },
   }
   const pool = { execute, async getConnection() { calls.push({ action: 'acquire' }); if (failures.acquire) throw failures.acquire; return connection } }
   return { repo: new ControlRepository(pool), calls }
@@ -56,6 +56,20 @@ test('list returns all explicit display fields and independent attachment metada
   assert.equal(page.total, '9007199254740995')
   assert.match(calls[0].sql, /ORDER BY `date` DESC, `id` DESC LIMIT \? OFFSET \?$/)
   assert.deepEqual(calls[0].params, [100, 0])
+})
+
+test('summary pages select the JSON count without fetching attachment metadata', async () => {
+  const { files, ...row } = rawRow()
+  const { repo, calls } = await repository([[{ ...row, file_count: 2 }], [{ total: '1' }], [{ files: [FILE_A, FILE_B] }]])
+  const page = await repo.list({ omit_files: true })
+  assert.match(calls[0].sql, /JSON_LENGTH\(`files`\) AS `file_count`/)
+  assert.doesNotMatch(calls[0].sql, /, `files`/)
+  assert.equal(page.rows[0].file_count, 2)
+  assert.deepEqual(page.rows[0].files, [])
+  assert.deepEqual(await repo.listFiles(row.id), [FILE_A, FILE_B])
+  assert.deepEqual(calls[2].params, [row.id])
+  await assert.rejects(repo.listFiles('0'), { code: 3 })
+  await assert.rejects(repo.listFiles('3'), { code: 5 })
 })
 
 test('literal global search covers every display field before sorting and paging and reuses its filter for count', async () => {
@@ -118,6 +132,33 @@ test('malformed IDs, sort and page options never reach MySQL', async () => {
     { page_size: -1 }, { query: 9 }, { query: 'x'.repeat(4097) }]) {
     await assert.rejects(repo.list(request), { code: 3 })
   }
+  assert.equal(calls.length, 0)
+})
+
+test('a stale edit rolls back without writing any of its fields', async () => {
+  const { repo, calls } = await repository([[rawRow({ note: 'new' })]])
+  await assert.rejects(repo.update('9007199254740993', { note: 'replacement', executor: '' },
+    { note: 'old', executor: 'Оператор' }), { code: 10 })
+  assert.equal(calls.some(call => call.sql?.startsWith('UPDATE')), false)
+  assert.ok(calls.some(call => call.action === 'rollback'))
+})
+
+test('a concurrent change to an untouched column survives the locked update', async () => {
+  const current = rawRow({ executor: 'other', note: null })
+  const { repo, calls } = await repository([[current], { affectedRows: 1 }, [{ ...current, note: 'new' }]])
+  const result = await repo.update(current.id, { note: 'new' }, { note: '' })
+  assert.equal(result.values.executor, 'other')
+  assert.equal(result.values.note, 'new')
+  const queries = calls.filter(call => call.sql)
+  assert.match(queries[0].sql, /FOR UPDATE$/)
+  assert.ok(queries.every(call => call.source === 'connection'))
+  assert.deepEqual(queries[1].params, ['new', current.id])
+  assert.ok(calls.some(call => call.action === 'commit'))
+})
+
+test('incomplete edit preconditions are rejected before SQL', async () => {
+  const { repo, calls } = await repository()
+  await assert.rejects(repo.update('1', { note: 'new', fio: '' }, { note: '' }), { code: 3 })
   assert.equal(calls.length, 0)
 })
 
@@ -308,6 +349,20 @@ test('file lookups require ownership by the requested row and validate stored me
   await assert.rejects(repo.getFile('5', FILE_A.id), { code: 13 })
 })
 
+test('an unexpected result set instead of write confirmation rolls back file metadata', async () => {
+  const { repo, calls } = await repository([[{ files: [] }], []])
+  await assert.rejects(repo.addFiles('1', [FILE_A]), { code: 14, metadataRolledBack: true })
+  assert.equal(calls.some(call => call.action === 'commit'), false)
+})
+
+test('a release error cannot mask a confirmed write or a rolled-back failure', async () => {
+  const { repo, calls } = await repository([[{ files: [] }], { affectedRows: 1 }, [{ files: [] }], new Error('write failed')],
+    { release: new Error('connection unusable') })
+  assert.deepEqual(await repo.addFiles('1', [FILE_A]), [FILE_A])
+  await assert.rejects(repo.addFiles('2', [FILE_B]), { code: 14, metadataRolledBack: true })
+  assert.equal(calls.filter(call => call.action === 'destroy').length, 2)
+})
+
 test('removal locks current metadata and returns the removed file after commit', async () => {
   const { repo, calls } = await repository([[{ files: [FILE_A, FILE_B] }], { affectedRows: 1 }, [{ files: [FILE_B] }]])
   assert.deepEqual(await repo.removeFile('1', FILE_A.id), FILE_A)
@@ -329,4 +384,13 @@ test('deleting a row locks attachments and refuses attached rows without issuing
   assert.equal(calls.filter(call => call.action === 'rollback').length, 2)
   assert.equal(calls.filter(call => call.action === 'commit').length, 1)
   assert.equal(calls.filter(call => call.action === 'release').length, 3)
+})
+
+test('malformed database rows fail at the database boundary before any metadata is published', async () => {
+  for (const result of [{ affectedRows: 1 }, [null], ['private driver detail'], [[]]]) {
+    const { repo } = await repository([result])
+    await assert.rejects(repo.get('1'), { code: 14, message: 'Operational database is unavailable' })
+  }
+  const { repo } = await repository([[rawRow()], { total: 1 }])
+  await assert.rejects(repo.list({}), { code: 14, message: 'Operational database is unavailable' })
 })

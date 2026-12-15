@@ -1,7 +1,12 @@
 import grpc from '@grpc/grpc-js'
 
 export const APPLICATION_ERROR_CODES = Object.freeze({
+  CANCELLED: grpc.status.CANCELLED,
+  NOT_FOUND: grpc.status.NOT_FOUND,
+  ALREADY_EXISTS: grpc.status.ALREADY_EXISTS,
+  INTERNAL: grpc.status.INTERNAL,
   INVALID_ARGUMENT: grpc.status.INVALID_ARGUMENT,
+  ABORTED: grpc.status.ABORTED,
   FAILED_PRECONDITION: grpc.status.FAILED_PRECONDITION,
   RESOURCE_EXHAUSTED: grpc.status.RESOURCE_EXHAUSTED,
   UNAVAILABLE: grpc.status.UNAVAILABLE,
@@ -19,7 +24,8 @@ const publicCodes = new Set([
 ])
 
 export function toRpcError(error) {
-  if (publicCodes.has(error?.code)) return new ApplicationError(error.code, error.message)
+  const conflict = error instanceof ApplicationError && error.code === grpc.status.ABORTED
+  if (conflict || publicCodes.has(error?.code)) return new ApplicationError(error.code, error.message)
   if (error?.code === grpc.status.UNAVAILABLE) return new ApplicationError(grpc.status.UNAVAILABLE, 'Service dependency is unavailable')
   return new ApplicationError(grpc.status.INTERNAL, 'Request failed')
 }

@@ -91,6 +91,44 @@ test('producer errors propagate to the RPC boundary and successful streams end o
   assert.deepEqual(call.eventNames(), [])
 })
 
+test('a cancelled download stops after ownership lookup without opening the file', async () => {
+  const lookup = Promise.withResolvers()
+  let opens = 0
+  const service = new RecordsService(
+    { getFile: () => lookup.promise },
+    { open: async () => { opens++; return Readable.from([]) } },
+  )
+  const call = output()
+  call.request = { row_id: '1', file_id: 'file' }
+  const pending = service.download(call)
+  call.cancelled = true
+  call.emit('cancelled')
+  lookup.resolve({ id: 'file', size: '0' })
+  await pending
+  assert.equal(opens, 0)
+  assert.deepEqual(call.messages, [])
+  assert.deepEqual(call.eventNames(), [])
+})
+
+test('disconnect during file open closes the source without sending a header', async () => {
+  const opening = Promise.withResolvers()
+  const source = Readable.from([])
+  const service = new RecordsService(
+    { getFile: async () => ({ id: 'file', size: '0' }) },
+    { open: () => opening.promise },
+  )
+  const call = output()
+  call.request = { row_id: '1', file_id: 'file' }
+  const pending = service.download(call)
+  await new Promise(resolve => setImmediate(resolve))
+  call.emit('close')
+  opening.resolve(source)
+  await pending
+  assert.equal(source.destroyed, true)
+  assert.deepEqual(call.messages, [])
+  assert.deepEqual(call.eventNames(), [])
+})
+
 test('an attachment download closes its source when output closes under backpressure', async () => {
   const source = Readable.from([Buffer.from('abc')])
   const service = new RecordsService(
