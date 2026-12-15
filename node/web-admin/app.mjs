@@ -8,6 +8,11 @@ const files = new Map([
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
   ['/admin.css', ['admin.css', 'text/css; charset=utf-8']],
   ['/admin.js', ['admin.js', 'text/javascript; charset=utf-8']],
+  ['/access.js', ['access.js', 'text/javascript; charset=utf-8']],
+  ['/catalog.js', ['catalog.js', 'text/javascript; charset=utf-8']],
+  ['/fieldLabels.js', ['fieldLabels.js', 'text/javascript; charset=utf-8']],
+  ['/analytics.js', ['analytics.js', 'text/javascript; charset=utf-8']],
+  ['/presentation.js', ['presentation.js', 'text/javascript; charset=utf-8']],
 ])
 const headers = {
   'Cache-Control': 'no-store',
