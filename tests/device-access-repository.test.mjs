@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
 import test from 'node:test'
 import { DeviceAccessRepository } from '../node/infrastructure/mysql/device-access.mjs'
-import { OperationalRepository } from '../node/infrastructure/mysql/repository.mjs'
+import { OperationalRepository } from '../node/infrastructure/mysql/repository.mts'
 import { SEARCH_FIELDS } from '../node/modules/search/normalization.mjs'
 
 const claim = {
@@ -125,6 +125,19 @@ test('log page filters and advances by exact unsigned ID while returning only a 
   assert.doesNotMatch(actions[0].sql, /key_digest|device_key|nonce/)
   assert.deepEqual(actions[0].params, [id, from, 'GetIndexStatus', before, 2])
   assert.deepEqual(actions[1].params, [first.id, 2])
+})
+
+test('journal and analytics reject unsupported outcomes before issuing SQL', async () => {
+  const { pool, actions } = poolWithResponses([])
+  const repository = new DeviceAccessRepository(pool)
+  await assert.rejects(repository.logPage({ result: 'other' }), { code: 3 })
+  await assert.rejects(repository.analytics('2026-11-11', undefined, 'other'), { code: 3 })
+  assert.deepEqual(actions, [])
+})
+
+test('an absent analytics summary becomes an operational error instead of an incomplete report', async () => {
+  const { pool } = poolWithResponses(Array.from({ length: 8 }, () => []))
+  await assert.rejects(new DeviceAccessRepository(pool).analytics('2026-11-11'), { code: 14 })
 })
 
 test('analytics converts aggregate values while preserving bigint key IDs', async () => {

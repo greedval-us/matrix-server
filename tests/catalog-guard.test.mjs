@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createCatalogGuard } from '../node/modules/catalog/guard.mjs'
-import { OperationalRepository } from '../node/infrastructure/mysql/repository.mjs'
+import { OperationalRepository } from '../node/infrastructure/mysql/repository.mts'
 
 test('published catalog identities cannot be deleted or reused by operational CRUD', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'matrix-catalog-guard-'))

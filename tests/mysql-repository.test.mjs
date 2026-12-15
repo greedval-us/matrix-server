@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 async function repository(responses = []) {
-  const { OperationalRepository } = await import('../node/infrastructure/mysql/repository.mjs')
+  const { OperationalRepository } = await import('../node/infrastructure/mysql/repository.mts')
   const queries = []
   const pool = { async execute(sql, params = []) {
     queries.push({ sql, params })
@@ -12,6 +12,11 @@ async function repository(responses = []) {
   } }
   return { repo: new OperationalRepository(pool), queries }
 }
+
+test('missing operational count is a controlled database failure', async () => {
+  const { repo } = await repository()
+  await assert.rejects(repo.list('work_items'), { code: 14 })
+})
 
 test('unknown resources, malformed ids and pagination never reach SQL', async () => {
   const { repo, queries } = await repository()
