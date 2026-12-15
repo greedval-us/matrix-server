@@ -4,6 +4,7 @@ package matrix.records.v1;
 service Records {
   rpc GetCapabilities(Empty) returns (Capabilities);
   rpc ListRecords(ListRequest) returns (RecordPage);
+  rpc ListFiles(RecordId) returns (Files);
   rpc CreateRecord(CreateRequest) returns (Record);
   rpc UpdateRecord(UpdateRequest) returns (Record);
   rpc DeleteRecord(RecordId) returns (Deleted);
@@ -23,15 +24,27 @@ message Capabilities {
 message Column { string key = 1; string label = 2; string type = 3; bool sortable = 4; }
 message File { string id = 1; string name = 2; uint64 size = 3; string mime_type = 4; }
 message Files { repeated File files = 1; }
-message Record { string id = 1; map<string,string> values = 2; repeated File files = 3; }
+message Record {
+  string id = 1;
+  map<string,string> values = 2;
+  repeated File files = 3;
+  // For compact pages only. Older servers always include the files instead.
+  uint32 file_count = 4;
+}
 message RecordPage { repeated Column columns = 1; repeated Record rows = 2; uint64 total = 3; }
 message ListRequest {
   string query = 1; string sort_key = 2; string sort_direction = 3;
   uint32 page = 4; uint32 page_size = 5; map<string,string> filters = 6;
+  bool omit_files = 7;
 }
 message RecordId { string id = 1; }
 message CreateRequest { map<string,string> values = 1; }
-message UpdateRequest { string id = 1; map<string,string> values = 2; }
+message UpdateRequest {
+  string id = 1;
+  map<string,string> values = 2;
+  // Original display values for exactly the edited fields. Empty for legacy clients.
+  map<string,string> expected_values = 3;
+}
 message Deleted { bool deleted = 1; }
 message FileReference { string row_id = 1; string file_id = 2; }
 message UploadHeader { string row_id = 1; string name = 2; uint64 size = 3; string mime_type = 4; }

@@ -72,6 +72,34 @@ async function fixture(t, { repository = {}, catalogEditor, fieldLabelEditor, im
   return { request, login, calls }
 }
 
+test('admin entry point loads catalog, field labels and access management as independent modules', async t => {
+  const { request } = await fixture(t)
+  const entry = await (await request('/admin.js')).text()
+  for (const name of ['catalog', 'fieldLabels', 'access']) {
+    assert.ok(entry.includes(`'./${name}.js'`), name)
+    const response = await request(`/${name}.js`)
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('content-type'), /javascript/)
+    const module = await import(`../node/web-admin/public/${name}.js`)
+    assert.equal(typeof module[`create${name[0].toUpperCase()}${name.slice(1)}`], 'function')
+  }
+})
+
+test('the admin serves the analytics module with a standalone CSV exporter', async t => {
+  const { request } = await fixture(t)
+  const response = await request('/analytics.js')
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type'), /javascript/)
+  const { analyticsCsv } = await import('../node/web-admin/public/analytics.js')
+  const usage = { owners: [], operations: [], daily: [], errorCodes: [] }
+  const csv = analyticsCsv({ filters: { days: '7' }, stats: {
+    totals: { requests: 2 }, usage, topKeys: [{ label: '=name"quoted', id: '1', requests: 2 }],
+  } })
+  assert.ok(csv.startsWith('\uFEFF'))
+  assert.ok(csv.includes('"Ключ";"\'=name""quoted №1";"7"'))
+  assert.equal(csv.trimEnd().split('\r\n').length, 3)
+})
+
 test('administrator passwords use a salted scrypt hash and reject malformed hashes', async () => {
   assert.equal(isPasswordHash(passwordHash), true)
   assert.notEqual(await hashPassword(password), passwordHash)

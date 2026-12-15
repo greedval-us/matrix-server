@@ -20,8 +20,8 @@ test('search use case emits sources, all pages, suggestions and counters without
   const manticore = { async *searchAll(expression, size) {
     assert.match(expression, /79991234567/)
     assert.equal(size, 2)
-    yield { hits: [hit(1), hit(2)], total: 3, tookMs: 1 }
-    yield { hits: [hit(3)], total: 3, tookMs: 2 }
+    yield { hits: [hit(1), hit(2)], total: 3, complete: true, tookMs: 1 }
+    yield { hits: [hit(3)], total: 3, complete: true, tookMs: 2 }
   } }
   const service = new SearchService(settings, { ...dependencies, manticore })
   const messages = await collect(service.search({ number: '79991234567' }))
@@ -30,6 +30,67 @@ test('search use case emits sources, all pages, suggestions and counters without
   assert.deepEqual(messages.at(-2), { object_add_search: { item: [{ key: 'fio', value: 'Имя' }] } })
   assert.deepEqual(messages.at(-1).meta, { total_hits: '3', returned_hits: '3', indexed_shards: 1, total_shards: 1, partial: false, took_ms: 3 })
   assert.equal(service.capacity.active, 0)
+})
+
+test('suggestions retain the first 50 unique values across pages without limiting the records', async () => {
+  const rows = Array.from({ length: 55 }, (_, index) => {
+    const row = hit(index + 1)
+    row._source.payload.fio = 'Имя ' + index
+    return row
+  })
+  const service = new SearchService(settings, {
+    ...dependencies,
+    manticore: { async *searchAll() {
+      yield { hits: rows.slice(0, 30), total: 56, complete: true, tookMs: 1 }
+      yield { hits: rows.slice(29), total: 56, complete: true, tookMs: 1 }
+    } },
+  })
+  const messages = await collect(service.search({ number: '79991234567' }))
+  assert.deepEqual(messages.at(-2).object_add_search.item,
+    Array.from({ length: 50 }, (_, index) => ({ key: 'fio', value: 'Имя ' + index })))
+  assert.equal(messages.at(-1).meta.returned_hits, '56')
+})
+
+test('cancelling during source lookup skips labels and releases the search slot', async () => {
+  const controller = new AbortController()
+  let labelReads = 0
+  const service = new SearchService(settings, {
+    ...dependencies,
+    readSourceMetadata: async () => { controller.abort(); return [] },
+    readFieldLabels: async () => { labelReads++; return [] },
+    manticore: { async *searchAll() { yield { hits: [hit(1)], total: 1, tookMs: 1 } } },
+  })
+  const messages = await collect(service.search({ number: '79991234567' }, { signal: controller.signal }))
+  assert.deepEqual(messages, [])
+  assert.equal(labelReads, 0)
+  assert.equal(service.capacity.active, 0)
+})
+
+test('source descriptions and labels are emitted once per search and never applied to renamed tables', async () => {
+  const calls = []
+  let labels = 0
+  const service = new SearchService(settings, {
+    ...dependencies,
+    readCatalog: async () => ({ byId: new Map([[7, database], [8, { search: { name_table: 'source_8' } }]]) }),
+    readSourceMetadata: async ids => {
+      calls.push(ids)
+      return [{ id: '7', name_table: 'old', name: 'ignored' }, { id: 8, name_table: 'source_8', name: 'current' }]
+    },
+    readFieldLabels: async () => { labels++; return [{ field_key: 'fio', label: 'Имя' }] },
+    manticore: { async *searchAll() {
+      yield { hits: [hit(1), hit(2)], total: 4, tookMs: 1 }
+      yield { hits: [hit(3), hit(4, 8)], total: 4, tookMs: 1 }
+    } },
+  })
+  for (let index = 0; index < 2; index++) {
+    const messages = await collect(service.search({ number: '79991234567' }))
+    assert.deepEqual(messages.filter(item => item.object_data_base), [
+      { object_data_base: database.search, field_labels: { fio: 'Имя' } },
+      { object_data_base: { name_table: 'source_8', name: 'current', info: '' } },
+    ])
+  }
+  assert.deepEqual(calls, [[7], [8], [7], [8]])
+  assert.equal(labels, 2)
 })
 
 test('search keeps published descriptions when operational MySQL is unavailable', async () => {
@@ -55,7 +116,7 @@ test('search keeps published descriptions when operational MySQL is unavailable'
   assert.equal(messages.at(-1).meta.returned_hits, '2')
 })
 
-test('audit gets field names and a Boolean only after a complete result stream', async () => {
+test('search metadata and audit agree on whether results are complete', async () => {
   const cases = [
     { hits: [hit(1)], total: 1, complete: true, outcome: [true] },
     { hits: [], total: 0, complete: true, outcome: [false] },
@@ -71,12 +132,41 @@ test('audit gets field names and a Boolean only after a complete result stream',
     })
     const fields = []
     const matches = []
-    await collect(service.search({ mail: 'synthetic@example.invalid', number: '79991234567', unknown: 'private' }, {
+    const messages = await collect(service.search({ mail: 'synthetic@example.invalid', number: '79991234567', unknown: 'private' }, {
       onSearchFields: names => fields.push(names), onSearchComplete: hadMatches => matches.push(hadMatches),
     }))
     assert.deepEqual(fields, [['number', 'mail']])
     assert.deepEqual(matches, outcome)
+    assert.equal(messages.at(-1).meta.partial, outcome.length === 0)
   }
+})
+
+test('scroll totals can decrease after the first page without invalidating a complete search', async () => {
+  const service = new SearchService(settings, {
+    ...dependencies,
+    manticore: { async *searchAll() {
+      yield { hits: [hit(1), hit(2)], total: 3, complete: true, tookMs: 1 }
+      yield { hits: [hit(3)], total: 1, complete: true, tookMs: 1 }
+    } },
+  })
+  const messages = await collect(service.search({ number: '79991234567' }))
+  assert.equal(messages.at(-1).meta.total_hits, '3')
+  assert.equal(messages.at(-1).meta.partial, false)
+})
+
+test('a later confirmed page cannot hide an earlier incomplete page', async () => {
+  const service = new SearchService(settings, {
+    ...dependencies,
+    manticore: { async *searchAll() {
+      yield { hits: [hit(1)], total: 2, complete: false, tookMs: 1 }
+      yield { hits: [hit(2)], total: 2, complete: true, tookMs: 2 }
+    } },
+  })
+  const messages = await collect(service.search({ number: '79991234567' }, {
+    onSearchComplete: () => assert.fail('partial results cannot confirm a match'),
+  }))
+  assert.equal(messages.at(-1).meta.partial, true)
+  assert.equal(messages.at(-1).meta.returned_hits, '2')
 })
 
 test('cancelling even after yielding final meta does not create a completed audit outcome', async () => {
@@ -115,6 +205,7 @@ test('short phone prefixes stream all matches to a large-result client', async (
   assert.equal(result.at(-1).meta.total_hits, '3')
   assert.equal(result.at(-1).meta.returned_hits, '3')
   assert.equal(result.at(-1).meta.took_ms, 6)
+  assert.equal(result.at(-1).meta.partial, false)
   assert.deepEqual(observed, [['number'], true])
   assert.equal(service.capacity.active, 0)
 })

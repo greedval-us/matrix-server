@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import grpc from '@grpc/grpc-js'
 import { ApplicationError } from '../core/errors.mjs'
-import { OperationalRepository } from '../infrastructure/mysql/repository.mjs'
+import { OperationalRepository } from '../infrastructure/mysql/repository.mts'
 import { SEARCH_FIELDS } from '../modules/search/normalization.mjs'
 import { CATALOG_FIELDS } from '../modules/workspace/resources.mjs'
 import { catalogValues } from './catalog.mjs'

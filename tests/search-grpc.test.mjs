@@ -48,8 +48,8 @@ test('modular search preserves every streamed page, source identity and completi
   const search = await fixture(t, request => {
     requests.push(request)
     return request.options.scroll === true
-      ? { hits: { total: 3, hits: [hit(1), hit(2)] }, took: 1, scroll: 'page2' }
-      : { hits: { total: 3, hits: [hit(3)] }, took: 2, scroll: 'done' }
+      ? { hits: { total: 3, total_relation: 'eq', hits: [hit(1), hit(2)] }, took: 1, scroll: 'page2' }
+      : { hits: { total: 3, total_relation: 'eq', hits: [hit(3)] }, took: 2, scroll: 'done' }
   })
   const chunks = await search({ number: '79991234567', limit: 2 })
   assert.equal(requests.length, 2)
@@ -58,6 +58,12 @@ test('modular search preserves every streamed page, source identity and completi
   assert.equal(chunks.at(-1).meta.returned_hits, '3')
   assert.equal(chunks.at(-1).meta.total_hits, '3')
   assert.equal(chunks.at(-1).meta.partial, false)
+})
+
+test('a timeout cannot pass as a conclusive empty result over gRPC', async t => {
+  const search = await fixture(t, () => ({ timed_out: true, hits: { total: 0, total_relation: 'eq', hits: [] } }))
+  const chunks = await search({ mail: 'synthetic@example.invalid' })
+  assert.equal(chunks.at(-1).meta.partial, true)
 })
 
 test('search displays current descriptions only for sources that match the published identity', async t => {

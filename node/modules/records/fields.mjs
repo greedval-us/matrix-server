@@ -1,4 +1,5 @@
-import { ApplicationError } from '../../core/errors.mjs'
+// @ts-check
+import { ApplicationError, APPLICATION_ERROR_CODES as codes } from '../../core/errors.mjs'
 
 export const CONTROL_COLUMNS = Object.freeze([
   { key: 'date', label: 'Дата', type: 'date', sortable: true },
@@ -14,7 +15,7 @@ export const CONTROL_COLUMNS = Object.freeze([
   { key: 'note', label: 'Примечание', type: 'text', sortable: true },
   { key: 'realization', label: 'Реализация', type: 'text', sortable: true },
   { key: 'intersections', label: 'Пересечения', type: 'text', sortable: true },
-].map(Object.freeze))
+].map(column => Object.freeze(column)))
 
 export const CONTROL_FIELDS = Object.freeze(CONTROL_COLUMNS.map(column => column.key))
 export const MAX_ROW_FILES = 1000
@@ -23,22 +24,25 @@ const writable = new Set(CONTROL_FIELDS.filter(key => key !== 'id'))
 const text = new Set(['date_of_birth', 'note', 'realization', 'intersections'])
 const locations = new Set(['В РФ', 'Выехал из РФ', 'Неизвестно'])
 const maxSearchCharacters = 4096
-export const invalid = () => new ApplicationError(3, 'Invalid control record request')
+export const invalid = () => new ApplicationError(codes.INVALID_ARGUMENT, 'Invalid control record request')
 
+/** @param {unknown} id */
 export function validateId(id) {
   if (typeof id !== 'string' || !/^[1-9][0-9]{0,19}$/.test(id) || BigInt(id) > UINT64_MAX) throw invalid()
   return id
 }
 
+/** @param {string} value */
 function calendarDate(value) {
   if (!/^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/.test(value)) throw invalid()
-  const [year, month, day] = value.split('-').map(Number)
+  const [year = 0, month = 0, day = 0] = value.split('-').map(Number)
   const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
   const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-  if (month < 1 || month > 12 || day < 1 || day > days[month - 1]) throw invalid()
+  if (month < 1 || month > 12 || day < 1 || day > (days[month - 1] ?? 0)) throw invalid()
   return value
 }
 
+/** @param {Record<string, string>} values @returns {[string, string | null][]} */
 export function validateValues(values, { create = false } = {}) {
   if (!values || typeof values !== 'object' || Array.isArray(values)
     || ![Object.prototype, null].includes(Object.getPrototypeOf(values))) throw invalid()
@@ -53,11 +57,13 @@ export function validateValues(values, { create = false } = {}) {
   })
 }
 
+/** @param {unknown} id */
 export function validateFileId(id) {
   if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)) throw invalid()
   return id
 }
 
+/** @param {unknown} files @returns {import('../../../.cache/proto/matrix/records/v1/File.ts').File__Output[]} */
 export function validateFiles(files, { empty = false } = {}) {
   if (!Array.isArray(files) || (!empty && files.length === 0) || files.length > MAX_ROW_FILES) throw invalid()
   const ids = new Set()
@@ -76,11 +82,13 @@ export function validateFiles(files, { empty = false } = {}) {
   })
 }
 
+/** @param {unknown} value */
 export function readFiles(value) {
   try { return validateFiles(typeof value === 'string' ? JSON.parse(value) : value, { empty: true }) }
-  catch { throw new ApplicationError(13, 'Invalid stored control file metadata') }
+  catch { throw new ApplicationError(codes.INTERNAL, 'Invalid stored control file metadata') }
 }
 
+/** @param {import('../../../.cache/proto/matrix/records/v1/ListRequest.ts').ListRequest} [request] */
 export function listOptions(request = {}) {
   if (!request || typeof request !== 'object' || Array.isArray(request)) throw invalid()
   const { query = '', filters = {}, sort_key = '', sort_direction = '', page = 0, page_size = 0 } = request
@@ -94,9 +102,11 @@ export function listOptions(request = {}) {
     direction: (sort_direction || 'desc').toUpperCase(), limit, offset: ((page || 1) - 1) * limit }
 }
 
+/** @param {Record<string, string>} filters */
 function validateFilters(filters) {
   if (!filters || typeof filters !== 'object' || Array.isArray(filters)
     || ![Object.prototype, null].includes(Object.getPrototypeOf(filters))) throw invalid()
+  /** @type {[string, string][]} */
   const selected = []
   for (const [key, input] of Object.entries(filters)) {
     if (!CONTROL_FIELDS.includes(key) || typeof input !== 'string' || [...input].length > maxSearchCharacters) throw invalid()

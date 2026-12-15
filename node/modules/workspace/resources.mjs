@@ -6,6 +6,7 @@ export const CATALOG_FIELDS = Object.freeze([
   'search_grz', 'search_vin', 'updated_at', 'created_at',
 ])
 
+/** @param {readonly string[]} fields @param {readonly string[]} writable @param {readonly string[]} [required] */
 const resource = (fields, writable, required = []) => Object.freeze({
   fields: Object.freeze(fields), writable: Object.freeze(writable), required: Object.freeze(required),
 })

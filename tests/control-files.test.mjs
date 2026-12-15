@@ -207,3 +207,30 @@ test('refuses symlink content without reading or removing its target', async (t)
   await assert.rejects(store.remove(fileId), failure(grpc.status.FAILED_PRECONDITION))
   assert.equal(await readFile(outside, 'utf8'), 'private')
 })
+
+test('cancelling one batch leaves a concurrent upload in the same store intact', async t => {
+  const { directory, store } = await fixture(t)
+  const staged = Promise.withResolvers()
+  const resume = Promise.withResolvers()
+  const controller = new AbortController()
+  async function* pendingFiles() {
+    yield header('first.txt')
+    yield data()
+    yield header('second.txt')
+    yield data('a')
+    staged.resolve()
+    await resume.promise
+  }
+  const pending = store.receiveUploads(pendingFiles(), { signal: controller.signal })
+  try {
+    await staged.promise
+    const [saved] = await store.receiveUploads(frames([header('saved.txt', '3', '13'), data('xyz')]))
+    controller.abort()
+    await assert.rejects(pending, failure(grpc.status.CANCELLED))
+    assert.deepEqual(await readdir(directory), [saved.id])
+    assert.equal(await readFile(path.join(directory, saved.id), 'utf8'), 'xyz')
+  } finally {
+    controller.abort()
+    resume.resolve()
+  }
+})

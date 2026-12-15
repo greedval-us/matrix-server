@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { OperationalRepository } from '../node/infrastructure/mysql/repository.mjs'
+import { OperationalRepository } from '../node/infrastructure/mysql/repository.mts'
 import { createCatalogEditor } from '../node/web-admin/catalog.mjs'
 
 function fixture(results = []) {

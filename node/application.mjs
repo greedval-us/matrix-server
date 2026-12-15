@@ -15,7 +15,7 @@ export async function createApplication(settings, dependencies = {}) {
         const { createMysqlPool } = await import('./infrastructure/mysql/pool.mjs')
         pool = createMysqlPool(settings.mysql)
       }
-      const { OperationalRepository } = await import('./infrastructure/mysql/repository.mjs')
+      const { OperationalRepository } = await import('./infrastructure/mysql/repository.mts')
       await pool.execute('SELECT 1')
       repository = new OperationalRepository(pool, { catalogGuard: createCatalogGuard(settings.databaseCatalogPath) })
     }

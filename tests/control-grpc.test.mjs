@@ -15,6 +15,7 @@ async function fixture(t) {
   const missing = () => Object.assign(new Error('Record not found'), { code: grpc.status.NOT_FOUND })
   const controlRepository = {
     async get(id) { if (!rows.has(id)) throw missing(); return structuredClone(rows.get(id)) },
+    async listFiles(id) { return (await this.get(id)).files },
     async list() { return { columns: [{ key: 'fio', label: 'ФИО', type: 'text', sortable: true }], rows: [...rows.values()], total: String(rows.size) } },
     async create(values) { const row = { id: '3', values, files: [] }; rows.set('3', row); return row },
     async update(id, values) { const row = await this.get(id); row.values = { ...row.values, ...values }; rows.set(id, row); return row },
@@ -63,12 +64,28 @@ test('control module advertises and authorizes CRUD for the current client key',
   assert.equal((await unary('deleteRecord', { id: '3' })).deleted, true)
 })
 
+test('UpdateRecord passes edit preconditions and exposes conflicts without changing the row', async t => {
+  const { unary, controlRepository } = await fixture(t)
+  const { ControlRepository } = await import('../node/modules/records/repository.mjs')
+  const connection = {
+    async beginTransaction() {}, async rollback() {}, release() {},
+    async execute() { return [[{ id: '1', fio: 'new', files: [] }]] },
+  }
+  const repository = new ControlRepository({ getConnection: async () => connection })
+  controlRepository.update = repository.update.bind(repository)
+  await assert.rejects(unary('updateRecord', { id: '1', values: { fio: 'draft' }, expected_values: { fio: 'old' } }),
+    { code: grpc.status.ABORTED })
+})
+
 test('control attachments stream roundtrip and enforce row ownership and confirmed removal', async t => {
   const { unary, upload, download, directory } = await fixture(t)
   const payload = Buffer.from('Содержимое файла\n')
   const { files } = await upload([{ header: { row_id: '1', name: 'документ.txt', size: String(payload.length), mime_type: 'text/plain' } }, { data: payload }])
   assert.equal(files.length, 1)
   assert.equal((await unary('listRecords', {})).rows[0].files[0].name, 'документ.txt')
+  assert.deepEqual((await unary('listFiles', { id: '1' })).files, files)
+  await assert.rejects(unary('listFiles', { id: '1' }, 'invalid'), { code: grpc.status.UNAUTHENTICATED })
+  await assert.rejects(unary('listFiles', { id: '999' }), { code: grpc.status.NOT_FOUND })
   const chunks = []
   for await (const chunk of download({ row_id: '1', file_id: files[0].id })) chunks.push(chunk)
   assert.equal(chunks[0].file.id, files[0].id)
