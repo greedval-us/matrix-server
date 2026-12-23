@@ -1,11 +1,11 @@
 import type { DataBase } from '../../../.cache/proto/base_search/DataBase.ts'
 import type { SearchResult } from '../../../.cache/proto/base_search/SearchResult.ts'
-import { APPLICATION_ERROR_CODES } from '../../core/errors.mjs'
-import { decodeDocumentId } from './documents.mjs'
+import { APPLICATION_ERROR_CODES } from '../../core/errors.mts'
+import { decodeDocumentId } from './documents.mts'
 
 type Published = DataBase & { name_table: string }
-type Hit = { _id: number | string; _source?: { payload?: unknown } }
-type Catalog = { byId: ReadonlyMap<number, { search: Published }> }
+export type Hit = { _id: number | string; _source?: { payload?: unknown } }
+export type Catalog = { byId: ReadonlyMap<number, { search: Published }> }
 export interface SourceMetadata {
   id: string | number
   name_table: string
@@ -14,8 +14,8 @@ export interface SourceMetadata {
 }
 export interface FieldLabel { field_key: string; label: string }
 export interface SourceReaders {
-  readSourceMetadata?: (ids: number[]) => Promise<SourceMetadata[]>
-  readFieldLabels?: () => Promise<FieldLabel[]>
+  readSourceMetadata?: ((ids: number[]) => Promise<SourceMetadata[]>) | undefined
+  readFieldLabels?: (() => Promise<FieldLabel[]>) | undefined
 }
 
 function unavailable(error: unknown) {
@@ -57,6 +57,7 @@ export class SearchSources {
     } catch (error) {
       if (!unavailable(error)) throw error
       this.readMetadata = undefined
+      return undefined
     }
   }
 

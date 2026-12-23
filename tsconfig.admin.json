@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "noEmitOnError": true,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "node/web-admin/public",
+    "outDir": "build/admin",
+    "types": []
+  },
+  "include": ["node/web-admin/public/**/*.ts"]
+}

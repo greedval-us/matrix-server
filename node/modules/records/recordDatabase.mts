@@ -1,4 +1,4 @@
-import { ApplicationError, APPLICATION_ERROR_CODES as codes } from '../../core/errors.mjs'
+import { ApplicationError, APPLICATION_ERROR_CODES as codes } from '../../core/errors.mts'
 
 type Parameter = string | number | null
 export type StoredRow = Record<string, unknown>

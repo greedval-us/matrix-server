@@ -1,5 +1,5 @@
-import { ApplicationError, APPLICATION_ERROR_CODES as codes } from '../../core/errors.mjs'
-import { validateId } from './fields.mjs'
+import { ApplicationError, APPLICATION_ERROR_CODES as codes } from '../../core/errors.mts'
+import { validateId } from './fields.mts'
 
 export const quote = (key: string) => `\`${key}\``
 export const missing = () => new ApplicationError(codes.NOT_FOUND, 'Control record or file was not found')

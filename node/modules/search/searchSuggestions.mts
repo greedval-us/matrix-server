@@ -1,4 +1,4 @@
-import { SEARCH_FIELDS } from './normalization.mjs'
+import { SEARCH_FIELDS } from './normalization.mts'
 
 const MAX_SEARCH_SUGGESTIONS = 50
 

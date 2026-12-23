@@ -6,9 +6,9 @@ interface IndexCoverage {
   totalShards: number
 }
 
-interface SearchPage {
+export interface SearchPage {
   total?: number
-  complete?: boolean
+  complete?: boolean | undefined
   tookMs: number
 }
 

@@ -1,4 +1,4 @@
-import { unavailable } from './access-policy.mjs'
+import { unavailable } from './access-policy.mts'
 
 type Numeric = number | string
 type Counts = { requests: Numeric; errors: Numeric }
@@ -13,7 +13,7 @@ type SearchRow = Searches & {
   p95SuccessMs: Numeric | null
 } & ({ field: null } | { field: string; fieldRequests: Numeric })
 
-interface AnalyticsRows {
+export interface AnalyticsRows {
   keys: (Keys & { ownerCount: Numeric }) | undefined
   totals: (Activity & Timed & { activeOwners: Numeric; activeKeys: Numeric }) | undefined
   daily: (Activity & { day: string })[]

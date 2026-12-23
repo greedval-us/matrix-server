@@ -16,4 +16,4 @@ jobs:
       - name: Check committed history
         shell: bash
         run: |
-          printf 'refs/heads/check %s refs/heads/check %040d\n' "$(git rev-parse HEAD)" 0 | node scripts/checkPush.mjs
+          printf 'refs/heads/check %s refs/heads/check %040d\n' "$(git rev-parse HEAD)" 0 | node scripts/checkPush.mts

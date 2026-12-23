@@ -37,7 +37,7 @@ Engine с Compose v2, место под индексы и доступ к исх
 | Роль | Назначение | Секреты и доступ |
 | --- | --- | --- |
 | `mysql` | MySQL 8.4, БД `matrix`, каталог `data_base` | Операционный и root-пароли; порт не опубликован |
-| `migrate` | `node scripts/migrate.mjs`, однократная миграция | Только операционная MySQL |
+| `migrate` | `node scripts/migrate.mts`, однократная миграция | Только операционная MySQL |
 | `api` | Node.js 24, `search,catalog,workspace,records,releases` | Операционная MySQL, два API-ключа, TLS, вложения `control`, чтение релизов клиента |
 | `manticore` | Поиск по готовым индексам | Без исходных DB-паролей; порты не опубликованы |
 | `indexer` | Профиль `indexing`, явное добавление новых таблиц | SELECT источника, операционный каталог |
@@ -234,7 +234,7 @@ Manticore-entrypoint готовит каталоги томов и при отс
 matrix_compose run --rm catalog-copy
 ```
 
-Задача запускает `node scripts/copy_catalog.mjs` в Node-образе с отдельным окружением.
+Задача запускает `node scripts/copy_catalog.mts` в Node-образе с отдельным окружением.
 Она читает только перечисленные поля `data_base` через SELECT, сохраняет исходные
 ID и отказывается работать с непустым целевым `data_base`. Источник не изменяется.
 Копирование не переносит исходные таблицы, полный dump MariaDB, рабочие таблицы или
@@ -260,10 +260,10 @@ ID и отказывается работать с непустым целевы
 Администратор может выпускать и отзывать ключи командами внутри контейнера API.
 
 ```bash
-matrix_compose exec api node scripts/access-keys.mjs issue "Имя пользователя"
-matrix_compose exec api node scripts/access-keys.mjs list
-matrix_compose exec api node scripts/access-keys.mjs logs ID_КЛЮЧА
-matrix_compose exec api node scripts/access-keys.mjs revoke ID_КЛЮЧА
+matrix_compose exec api node scripts/access-keys.mts issue "Имя пользователя"
+matrix_compose exec api node scripts/access-keys.mts list
+matrix_compose exec api node scripts/access-keys.mts logs ID_КЛЮЧА
+matrix_compose exec api node scripts/access-keys.mts revoke ID_КЛЮЧА
 ```
 
 Передайте пользователю ключ из вывода `issue`. Сервер сохраняет хеш ключа и
@@ -429,7 +429,7 @@ umask 077
 read -rs -p 'Пароль входа в веб-админку ' web_admin_password
 printf '\n'
 printf '%s' "$web_admin_password" | docker run --rm -i matrix-web-admin:local \
-  node scripts/hash-web-admin-password.mjs > "$MATRIX_WEB_ADMIN_SECRETS_DIR/password.hash"
+  node scripts/hash-web-admin-password.mts > "$MATRIX_WEB_ADMIN_SECRETS_DIR/password.hash"
 unset web_admin_password
 ```
 
@@ -508,7 +508,7 @@ matrix_compose --profile admin up -d --no-deps api web-admin
 
 У `work_items` обязательны непустые `namespace` и `name`; `payload` содержит
 сериализованный JSON, при отсутствии получает `{}`. Поля `data_base` перечислены
-в `CATALOG_FIELDS` (`node/modules/workspace/resources.mjs`) и соответствуют каталогу
+в `CATALOG_FIELDS` (`node/modules/workspace/resources.mts`) и соответствуют каталогу
 источника. `id` и `name_table` неизменяемы через `UpdateRow`.
 
 Непустой опубликованный `database-catalog.json` резервирует ID баз этой генерации:
@@ -717,7 +717,7 @@ Manticore tools/daemon, миграцию на пустой MySQL и повтор
 gRPC с поисковым/административным ключами и отказ workspace для поискового ключа.
 Для существующего поискового smoke-клиента задайте `MATRIX_API_KEY`,
 `MATRIX_GRPC_TLS_CA` и запустите
-`node scripts/check_grpc.mjs --endpoint <имя-из-сертификата>:50051`.
+`node scripts/check_grpc.mts --endpoint <имя-из-сертификата>:50051`.
 После явной индексации проверьте поиск, отмену, статус и сохранение шардов после
 перезапуска. Проверьте отсутствие published-портов MySQL/Manticore и доступность
 только нужного gRPC bind. Эти live-проверки не заменяются успешным `compose config`.
@@ -736,14 +736,14 @@ gRPC с поисковым/административным ключами и о
 
 Добавляйте функциональный модуль в `node/modules/<name>` с явной регистрацией через
 `register(context)` и собственным ID; подключайте его в едином реестре
-`node/modules/index.mjs`, используемом приложением и проверкой конфигурации, затем
+`node/modules/index.mts`, используемом приложением и проверкой конфигурации, затем
 добавляйте ID в `MATRIX_MODULES`.
 Общие настройки, авторизация и завершение остаются в `node/core`. Публичный контракт
 описывайте в protobuf, сохраняя совместимость search/catalog. Новую роль авторизации
 проверяйте реальными loopback gRPC-тестами.
 
 Для нового CRUD-ресурса создайте версионированную миграцию и статическое описание
-допустимых полей в `node/modules/workspace/resources.mjs`; отделите читаемые и
+допустимых полей в `node/modules/workspace/resources.mts`; отделите читаемые и
 записываемые поля. При необходимости расширьте валидацию значений и преобразование
 строк в `node/infrastructure/mysql/repository.mts` и добавьте проверки контракта.
 Используйте параметризованные запросы репозитория, а не имена таблиц/колонок из

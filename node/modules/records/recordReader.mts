@@ -1,10 +1,9 @@
-import type { ListRequest } from '../../../.cache/proto/matrix/records/v1/ListRequest.ts'
 import type { Record__Output } from '../../../.cache/proto/matrix/records/v1/Record.ts'
 import type { RecordPage__Output } from '../../../.cache/proto/matrix/records/v1/RecordPage.ts'
 import type { RecordConnection, RecordDatabase, StoredRow } from './recordDatabase.mts'
 import { missing, quote, storedId } from './recordSql.mts'
-import { ApplicationError, APPLICATION_ERROR_CODES as codes } from '../../core/errors.mjs'
-import { CONTROL_COLUMNS, CONTROL_FIELDS, MAX_ROW_FILES, listOptions, readFiles, validateId } from './fields.mjs'
+import { ApplicationError, APPLICATION_ERROR_CODES as codes } from '../../core/errors.mts'
+import { CONTROL_COLUMNS, CONTROL_FIELDS, MAX_ROW_FILES, listOptions, readFiles, validateId } from './fields.mts'
 
 const selection = [...CONTROL_FIELDS, 'files'].map(quote).join(', ')
 const summarySelection = [...CONTROL_FIELDS.map(quote), 'JSON_LENGTH(`files`) AS `file_count`'].join(', ')
@@ -38,7 +37,7 @@ export class RecordReader {
 
   constructor(database: ReadDatabase) { this.database = database }
 
-  async list(request: ListRequest = {}): Promise<ControlPage> {
+  async list(request: unknown = {}): Promise<ControlPage> {
     const { query, filters, key, direction, limit, offset } = listOptions(request)
     const conditions = []
     const parameters = []
@@ -53,14 +52,15 @@ export class RecordReader {
     }
     const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : ''
     const order = `${quote(key)} ${direction}${key === 'id' ? '' : `, \`id\` ${direction}`}`
-    const columns = request.omit_files === true ? summarySelection : selection
+    const omitFiles = request !== null && typeof request === 'object' && 'omit_files' in request && request.omit_files === true
+    const columns = omitFiles ? summarySelection : selection
     const rows = await this.database.select(`SELECT ${columns} FROM \`control\`${where} ORDER BY ${order} LIMIT ? OFFSET ?`, [...parameters, limit, offset])
     const [count] = await this.database.select(`SELECT CAST(COUNT(*) AS CHAR) AS total FROM \`control\`${where}`, parameters)
     return { columns: CONTROL_COLUMNS.map(column => ({ ...column })), rows: rows.map(rowValue), total: totalValue(count?.total) }
   }
 
-  async get(id: string, connection?: RecordConnection, { lock = false } = {}) {
-    validateId(id)
+  async get(input: unknown, connection?: RecordConnection, { lock = false } = {}) {
+    const id = validateId(input)
     const [row] = await this.database.select(`SELECT ${selection} FROM \`control\` WHERE \`id\` = ?${lock ? ' FOR UPDATE' : ''}`, [id], connection)
     if (!row) throw missing()
     return rowValue(row)

@@ -9,16 +9,17 @@
   "scripts": {
     "types:generate": "proto-loader-gen-types --keepCase --longs String --enums String --defaults --oneofs --grpcLib @grpc/grpc-js --outDir .cache/proto protos/base_search.proto protos/records.proto protos/database_all.proto protos/releases.proto protos/workspace.proto",
     "typecheck": "npm run types:generate && tsc -p tsconfig.json",
-    "start": "node node/main.mjs",
-    "check": "node scripts/check_grpc.mjs",
-    "migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
-    "catalog:copy": "node --env-file-if-exists=.env scripts/copy_catalog.mjs",
-    "access:keys": "node --env-file-if-exists=.env scripts/access-keys.mjs",
-    "release:publish": "node --env-file-if-exists=.env scripts/publish-release.mjs",
-    "test": "node --test tests/*.test.mjs",
-    "check:publication": "node scripts/checkPublication.mjs",
-    "check:staged": "node scripts/checkPublication.mjs --staged",
-    "hooks:install": "node scripts/installHooks.mjs"
+    "start": "node node/main.mts",
+    "check": "node scripts/check_grpc.mts",
+    "migrate": "node --env-file-if-exists=.env scripts/migrate.mts",
+    "catalog:copy": "node --env-file-if-exists=.env scripts/copy_catalog.mts",
+    "access:keys": "node --env-file-if-exists=.env scripts/access-keys.mts",
+    "release:publish": "node --env-file-if-exists=.env scripts/publish-release.mts",
+    "build:admin": "tsc -p tsconfig.admin.json",
+    "test": "npm run build:admin && node --test tests/*.test.mts",
+    "check:publication": "node scripts/checkPublication.mts",
+    "check:staged": "node scripts/checkPublication.mts --staged",
+    "hooks:install": "node scripts/installHooks.mts"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.13.4",

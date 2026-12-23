@@ -1,11 +1,16 @@
 {
   "compilerOptions": {
     "target": "ES2024",
+    "lib": ["ES2024", "ESNext.Array", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "allowJs": true,
     "allowImportingTsExtensions": true,
     "strict": true,
+    "noImplicitReturns": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
     "erasableSyntaxOnly": true,
@@ -15,7 +20,9 @@
   },
   "include": [
     "node/**/*.mts",
-    "node/modules/records/fields.mjs", "node/modules/records/file-store.mjs",
-    "node/modules/records/repository.mjs", "node/modules/records/service.mjs"
+    "node/web-admin/public/**/*.ts",
+    "scripts/**/*.mts",
+    "tests/**/*.ts",
+    "tests/**/*.mts"
   ]
 }
