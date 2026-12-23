@@ -19,12 +19,18 @@ MySQL 8.4 (`matrix`) хранит каталог `data_base`, рабочие з�
 
 ```bash
 npm ci
+npm run typecheck
 npm test
-node --check node/main.mjs
+node --check node/main.mts
 python3 -m unittest discover -s tests
 python3 -m py_compile scripts/build_manticore_indexes.py
-node scripts/checkPublication.mjs
+node scripts/checkPublication.mts
 ```
+
+Node.js запускает серверные модули TypeScript напрямую. Перед локальным запуском
+веб-админки через `node node/web-admin/main.mts` выполните `npm run build:admin`.
+Повторите сборку при изменении браузерного кода. Команда `npm test` и Docker-образ
+веб-админки выполняют этот шаг автоматически.
 
 Проверка публикации читает текущие отслеживаемые и неигнорируемые файлы и выводит
 только пути, номера строк и виды находок. Локальные секреты, сертификаты, данные
@@ -40,7 +46,7 @@ node scripts/checkPublication.mjs
 не изменяет GitHub и другие существующие копии.
 
 Для ручного запуска скопируйте `.env.example` в `.env`, замените ключи и выполните
-`node --env-file=.env node/main.mjs`. По умолчанию пример включает `search,catalog,releases`,
+`node --env-file=.env node/main.mts`. По умолчанию пример включает `search,catalog,releases`,
 оставляет `MATRIX_MYSQL_HOST` пустым и позволяет запуск без MySQL. Каталог читается
 из опубликованного JSON, а поиск требует доступной Manticore и готовых индексов.
 Тесты используют локальные заглушки и не обращаются к исходным базам.

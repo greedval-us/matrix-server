@@ -1,7 +1,7 @@
 import type { File__Output as Attachment } from '../../../.cache/proto/matrix/records/v1/File.ts'
 import type { UploadChunk__Output as UploadFrame } from '../../../.cache/proto/matrix/records/v1/UploadChunk.ts'
 import type { DownloadChunk } from '../../../.cache/proto/matrix/records/v1/DownloadChunk.ts'
-import { ApplicationError, APPLICATION_ERROR_CODES as codes } from '../../core/errors.mjs'
+import { ApplicationError, APPLICATION_ERROR_CODES as codes } from '../../core/errors.mts'
 import { checkUploadCancellation, nextUploadFrame } from './uploadFrames.mts'
 
 export interface AttachmentRepository {

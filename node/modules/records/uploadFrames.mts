@@ -1,5 +1,5 @@
 import type { UploadChunk__Output as UploadFrame } from '../../../.cache/proto/matrix/records/v1/UploadChunk.ts'
-import { ApplicationError, APPLICATION_ERROR_CODES as codes } from '../../core/errors.mjs'
+import { ApplicationError, APPLICATION_ERROR_CODES as codes } from '../../core/errors.mts'
 
 export function checkUploadCancellation(signal?: AbortSignal) {
   if (signal?.aborted) throw cancelled()

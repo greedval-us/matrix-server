@@ -142,5 +142,5 @@ SHA256 и проверяет размер и изменение исходног
 `/matrix.releases.v1.Releases/Download`. Передача учитывает backpressure и закрывает
 файл при отмене; весь дистрибутив не загружается в память.
 
-Проверки: `node --test tests/releases.test.mjs tests/releases-grpc.test.mjs
-tests/config.test.mjs`, затем `npm test` и `npm run check:publication`.
+Проверки: `node --test tests/releases.test.mts tests/releases-grpc.test.mts
+tests/config.test.mts`, затем `npm test` и `npm run check:publication`.

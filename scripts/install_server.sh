@@ -19,7 +19,7 @@ for command in mariadb indexer indextool searchd node python3 openssl runuser; d
   }
 done
 
-if [[ ! -f "${PROJECT_ROOT}/node/main.mjs" ]]; then
+if [[ ! -f "${PROJECT_ROOT}/node/main.mts" ]]; then
   echo "Matrix server files are missing under ${PROJECT_ROOT}" >&2
   exit 1
 fi
@@ -125,7 +125,7 @@ cat >/etc/systemd/system/matrix-search-grpc.service.d/paths.conf <<EOF
 [Service]
 WorkingDirectory=${PROJECT_ROOT}
 ExecStart=
-ExecStart=/usr/bin/node "${PROJECT_ROOT}/node/main.mjs"
+ExecStart=/usr/bin/node "${PROJECT_ROOT}/node/main.mts"
 EOF
 install -d -m 0755 /etc/systemd/system/manticore.service.d
 cat >/etc/systemd/system/manticore.service.d/matrix.conf <<EOF

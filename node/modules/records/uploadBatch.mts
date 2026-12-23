@@ -1,26 +1,17 @@
+import { isPositiveId, isUint64 } from '../../core/unsigned.mts'
 import { randomUUID } from 'node:crypto'
 import { lstat, open, rename, unlink, type FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import type { File__Output as Attachment } from '../../../.cache/proto/matrix/records/v1/File.ts'
 import type { UploadChunk__Output as UploadFrame } from '../../../.cache/proto/matrix/records/v1/UploadChunk.ts'
-import { ApplicationError, APPLICATION_ERROR_CODES as codes } from '../../core/errors.mjs'
+import { ApplicationError, APPLICATION_ERROR_CODES as codes } from '../../core/errors.mts'
 import { checkUploadCancellation } from './uploadFrames.mts'
 
-const MAX_UINT64 = 18446744073709551615n
 export const CHUNK_BYTES = 65536
 const CONTROL_CHARACTERS = /\p{Cc}/u
 
 const invalid = (message: string) => new ApplicationError(codes.INVALID_ARGUMENT, message)
 const exhausted = (message: string) => new ApplicationError(codes.RESOURCE_EXHAUSTED, message)
-
-function uint64(value: unknown, label: string, positive = false) {
-  if (typeof value !== 'string' || !/^(0|[1-9][0-9]{0,19})$/.test(value)) {
-    throw invalid(`Invalid ${label}`)
-  }
-  const number = BigInt(value)
-  if (number > MAX_UINT64 || (positive && number === 0n)) throw invalid(`Invalid ${label}`)
-  return number
-}
 
 function displayName(value: unknown) {
   if (typeof value !== 'string' || CONTROL_CHARACTERS.test(value)) throw invalid('Invalid file name')
@@ -98,10 +89,11 @@ export class UploadBatch {
   private async startFile(header: UploadFrame['header']) {
     if (this.metadata.length >= this.maxFiles) throw exhausted('Too many files in upload batch')
     if (!header || typeof header !== 'object') throw invalid('Invalid file upload header')
-    uint64(header.row_id, 'row ID', true)
+    if (!isPositiveId(header.row_id)) throw invalid('Invalid row ID')
     if (this.rowId !== undefined && this.rowId !== header.row_id) throw invalid('Upload batch must use one row ID')
     this.rowId = header.row_id
-    const size = uint64(header.size, 'file size')
+    if (!isUint64(header.size)) throw invalid('Invalid file size')
+    const size = BigInt(header.size)
     if (size > this.maxFileBytes) throw exhausted('File exceeds upload byte limit')
     this.declaredBatchBytes += size
     if (this.declaredBatchBytes > this.maxBatchBytes) throw exhausted('Upload batch exceeds byte limit')
